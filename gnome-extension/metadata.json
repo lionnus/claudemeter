@@ -1,0 +1,7 @@
+{
+  "uuid": "claudemeter@lionnus.github.io",
+  "name": "claudemeter",
+  "description": "Top-bar ring that shows the share of the weekly Claude Code limit you used, against the pace of the week.",
+  "url": "https://github.com/lionnus/claudemeter",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

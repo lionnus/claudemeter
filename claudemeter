@@ -1,0 +1,14 @@
+#!/bin/sh
+# Pass the Claude Code status-line JSON through, and keep a copy with the time
+# for the top-bar meter when the JSON has rate limits.
+in=$(cat)
+case $in in
+  *'"seven_day"'*)
+    dir=${XDG_CACHE_HOME:-$HOME/.cache}
+    mkdir -p "$dir" &&
+      tmp=$(mktemp "$dir/claudemeter.XXXXXX") &&
+      printf '{"time":%s,"status":%s}\n' "$(date +%s)" "$in" > "$tmp" &&
+      mv -f "$tmp" "$dir/claudemeter.json"
+    ;;
+esac 2>/dev/null
+printf '%s\n' "$in"
