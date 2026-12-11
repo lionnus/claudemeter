@@ -5,8 +5,8 @@ export const FILE = 'claudemeter.json';
 export const WEEK = 7 * 24 * 3600;
 export const WEEKEND = 0.3;  // the weight of a weekend hour in the pace
 export const COLORS = { ok: '#57e389', warn: '#ffbe6f', high: '#f66151', none: '#77767b' };
-export const ROWS = ['Week', 'Left', 'Pace', 'Projected', 'Resets', '5 hours', 'Updated'];
-export const NONE = { used: 0, pace: null, level: 'none', label: '–', values: ['no data', '–', '–', '–', '–', '–', '–'] };
+export const ROWS = ['Week', 'Left', 'Pace', 'Projected', 'Resets', '5 hours', 'Fable', 'Updated'];
+export const NONE = { used: 0, pace: null, level: 'none', label: '–', values: ['no data', '–', '–', '–', '–', '–', '–', '–'] };
 
 export function weight(t) {
     let day = new Date(t * 1000).getDay();
@@ -46,6 +46,18 @@ export function rgb(hex) {
     return [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255);
 }
 
+// Fable's share of the week and of its own weekly cap, from the reply of /usage.
+export function fable(usage, reset) {
+    try {
+        let i = usage.limits.findIndex(l => l.scope && l.scope.model && l.scope.model.display_name === 'Fable');
+        let share = usage.weekly_scoped_shares.find(s => s.limit_index === i);
+        let [week, cap] = [share.used_percent_of_weekly, usage.limits[i].percent_precise];
+        if (Number.isFinite(week) && Number.isFinite(cap))
+            return reset ? '0% of week, 0% of cap' : `${Math.floor(week)}% of week, ${Math.floor(cap)}% of cap`;
+    } catch (e) {}
+    return '–';
+}
+
 // The meter at now (epoch seconds); throws on a copy without rate limits.
 export function read(text, now) {
     let copy = JSON.parse(text), limits = copy.status.rate_limits;
@@ -62,6 +74,7 @@ export function read(text, now) {
         values: [`${pct(used)} used`, pct(100 - Math.floor(used)), pct(p),
             !pr ? '–' : pr.out ? `${pct(pr.atEnd)}, out ${clock(pr.out)}` : `${pct(pr.atEnd)} at reset`,
             `${clock(end)}, in ${span(end - now)}`,
-            fiveUsed === null ? '–' : pct(fiveUsed), now - copy.time < 60 ? 'just now' : `${span(now - copy.time)} ago`],
+            fiveUsed === null ? '–' : pct(fiveUsed), fable(copy.usage, limits.seven_day.resets_at <= now),
+            now - copy.time < 60 ? 'just now' : `${span(now - copy.time)} ago`],
     };
 }

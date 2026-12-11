@@ -1,14 +1,24 @@
 #!/bin/sh
 # Pass the Claude Code status-line JSON through, and keep a copy with the time
-# for the top-bar meter when the JSON has rate limits.
+# for the top-bar meter when the JSON has rate limits. While sessions run, also
+# fetch the per-model weekly limits that /usage shows, at most every 5 minutes.
 in=$(cat)
 case $in in
   *'"seven_day"'*)
     dir=$HOME/.cache  # GNOME Shell and other hosts may not see XDG_CACHE_HOME
+    usage=$dir/claudemeter-usage.json
+    u=$(cat "$usage")
     mkdir -p "$dir" &&
       tmp=$(mktemp "$dir/claudemeter.XXXXXX") &&
-      printf '{"time":%s,"status":%s}\n' "$(date +%s)" "$in" > "$tmp" &&
+      printf '{"time":%s,"status":%s,"usage":%s}\n' "$(date +%s)" "$in" "${u:-null}" > "$tmp" &&
       mv -f "$tmp" "$dir/claudemeter.json"
+    if [ -r ~/.claude/.credentials.json ] && [ -z "$(find "$usage" -mmin -5)" ]; then
+      touch "$usage"
+      { jq -r '"Authorization: Bearer " + .claudeAiOauth.accessToken' ~/.claude/.credentials.json |
+          curl -sf --max-time 10 -H @- -H 'anthropic-beta: oauth-2025-04-20' https://api.anthropic.com/api/oauth/usage |
+          jq -cn 'input | {limits, weekly_scoped_shares}' > "$usage.$$"
+        mv -f "$usage.$$" "$usage"; } >/dev/null 2>&1 &
+    fi
     ;;
 esac 2>/dev/null
 printf '%s\n' "$in"

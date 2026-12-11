@@ -15,11 +15,13 @@ Pace        19%
 Projected   200%, out Fri 07:00
 Resets      Tue 16:00, in 5 d 22 h
 5 hours     12%
+Fable       4% of week, 8% of cap
 Updated     just now
 ```
 
 Projected is the share you will have used at the reset if you go on at the rate
-of the week so far, and the hour at which you reach the limit.
+of the week so far, and the hour at which you reach the limit. Fable is the part
+of the week that Fable used, and how much of its own weekly cap it used.
 
 ## Install
 
@@ -66,6 +68,12 @@ starts the new week at 0%. Sessions on every host that mounts the same home
 directory feed the same copy. The copy is always in `~/.cache`, even when
 `XDG_CACHE_HOME` is set, because GNOME Shell does not see a variable that a
 shell startup file sets.
+
+The status line has no limits per model, so while a session runs `claudemeter`
+also asks the endpoint behind `/usage` for them, at most every 5 minutes. It
+sends the login token in `~/.claude/.credentials.json`, needs `curl` and `jq`,
+and adds the reply to the copy. The endpoint is not a public API, so the Fable
+row shows – when the reply changes form or the fetch fails.
 
 The top-bar meter needs GNOME 3.32 or later. GNOME 45 changed the extension
 format, so there are two copies of it: `gnome-extension-legacy` for GNOME 3.32
