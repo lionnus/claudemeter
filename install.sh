@@ -7,7 +7,7 @@ uuid=claudemeter@lionnus.github.io
 ext=~/.local/share/gnome-shell/extensions/$uuid
 
 if [[ ${1:-} == --uninstall ]]; then
-  rm -rf "$bin/claudemeter" "$ext" "${XDG_CACHE_HOME:-$HOME/.cache}/claudemeter.json"
+  rm -rf "$bin/claudemeter" "$ext" "$HOME/.cache/claudemeter.json"
   echo "Removed claudemeter. Take claudemeter out of the statusLine command in ~/.claude/settings.json."
   exit
 fi

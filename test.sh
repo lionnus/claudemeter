@@ -11,10 +11,10 @@ cache=$(mktemp -d)
 trap 'rm -rf "$cache"' EXIT
 end=1797346800  # Tue 15 Dec 2026 16:00 in Zurich
 status='{"rate_limits":{"seven_day":{"used_percentage":38.6,"resets_at":'$end'},"five_hour":{"used_percentage":12,"resets_at":'$((end - 518400 + 7200))'}}}'
-[[ $(XDG_CACHE_HOME=$cache ./claudemeter <<<"$status") == "$status" ]]
-[[ $(XDG_CACHE_HOME=$cache ./claudemeter <<<'{"model":{}}') == '{"model":{}}' ]]
-XDG_CACHE_HOME=$cache ./claudemeter <<<'{"context_window":{"used_percentage":null}}' >/dev/null
-copy=$(<"$cache/claudemeter.json")
+[[ $(HOME=$cache XDG_CACHE_HOME=$cache/xdg ./claudemeter <<<"$status") == "$status" ]]
+[[ $(HOME=$cache XDG_CACHE_HOME=$cache/xdg ./claudemeter <<<'{"model":{}}') == '{"model":{}}' ]]
+HOME=$cache XDG_CACHE_HOME=$cache/xdg ./claudemeter <<<'{"context_window":{"used_percentage":null}}' >/dev/null
+copy=$(<"$cache/.cache/claudemeter.json")
 
 TZ=Europe/Zurich gjs -c "
 imports.searchPath.unshift('gnome-extension-legacy');

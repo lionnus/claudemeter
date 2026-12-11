@@ -76,7 +76,7 @@ export default class ClaudemeterExtension extends Extension {
     }
 
     _refresh() {
-        const file = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), Meter.FILE]));
+        const file = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_home_dir(), '.cache', Meter.FILE]));
         file.load_contents_async(null, (f, res) => {
             if (!this._button)
                 return;

@@ -4,7 +4,7 @@
 in=$(cat)
 case $in in
   *'"seven_day"'*)
-    dir=${XDG_CACHE_HOME:-$HOME/.cache}
+    dir=$HOME/.cache  # GNOME Shell and other hosts may not see XDG_CACHE_HOME
     mkdir -p "$dir" &&
       tmp=$(mktemp "$dir/claudemeter.XXXXXX") &&
       printf '{"time":%s,"status":%s}\n' "$(date +%s)" "$in" > "$tmp" &&

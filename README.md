@@ -63,7 +63,9 @@ copy. The meter reads the copy every 30 seconds and each time you open the menu.
 While no session runs the numbers stay as they are, the pace moves on, and
 Updated tells you how old the numbers are; after the weekly reset the meter
 starts the new week at 0%. Sessions on every host that mounts the same home
-directory feed the same copy.
+directory feed the same copy. The copy is always in `~/.cache`, even when
+`XDG_CACHE_HOME` is set, because GNOME Shell does not see a variable that a
+shell startup file sets.
 
 The top-bar meter needs GNOME 3.32 or later. GNOME 45 changed the extension
 format, so there are two copies of it: `gnome-extension-legacy` for GNOME 3.32
