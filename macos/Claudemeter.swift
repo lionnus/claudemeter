@@ -58,6 +58,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             values.append(value)
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Open Claude", action: #selector(openClaude), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Update now", action: #selector(updateNow), keyEquivalent: "r").target = self
         let sub = NSMenu()
         for n in js.objectForKeyedSubscript("INTERVALS").toArray() as! [Int] {
@@ -85,6 +86,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mark(configured())
         refresh()
         run(["fetch"])
+    }
+
+    // Bring the Claude app to the front, reopening its window as a click on its
+    // Dock icon does; claude.ai in the browser if the app is not installed.
+    @objc func openClaude() {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") else {
+            NSWorkspace.shared.open(URL(string: "https://claude.ai")!)
+            return
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: config)
     }
 
     @objc func updateNow() { run(["fetch", "--force"]) }

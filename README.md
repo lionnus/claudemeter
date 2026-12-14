@@ -18,6 +18,7 @@ Resets      Tue 16:00, in 5 d 22 h
 5 hours     12%
 Updated     just now
 
+Open Claude
 Update now
 Update every 30 min  >
 ```
@@ -56,7 +57,8 @@ under Update every in the menu, or set it in minutes from a shell:
 claudemeter interval 15
 ```
 
-Update now asks at once. The setting is in `~/.config/claudemeter/config` and
+Update now asks at once. On macOS, Open Claude brings the Claude app to the front
+(or opens claude.ai if the app is not installed). The setting is in `~/.config/claudemeter/config` and
 holds for every meter that reads the same home directory.
 
 ## How it works
