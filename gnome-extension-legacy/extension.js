@@ -5,7 +5,51 @@ const PanelMenu = imports.ui.panelMenu;
 const PopupMenu = imports.ui.popupMenu;
 const Meter = imports.misc.extensionUtils.getCurrentExtension().imports.meter;
 
-let button, ring, label, values, timer, meter;
+let button, ring, label, values, timer, meter, every, choices;
+
+// Run `claudemeter <args>`, then read the copy again.
+function run(args) {
+    try {
+        let bin = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'claudemeter']);
+        Gio.Subprocess.new([bin, ...args], Gio.SubprocessFlags.STDERR_SILENCE)
+            .wait_async(null, () => { if (button) refresh(); });
+    } catch (e) {
+        refresh();
+    }
+}
+
+function configured() {
+    try {
+        let path = GLib.build_filenamev([GLib.get_user_config_dir(), 'claudemeter', 'config']);
+        return Meter.interval(ByteArray.toString(GLib.file_get_contents(path)[1]));
+    } catch (e) {
+        return Meter.INTERVAL;
+    }
+}
+
+function mark(n) {
+    every.label.text = `Update every ${Meter.minutes(n)}`;
+    choices.forEach(([m, item]) => item.setOrnament(m === n ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE));
+}
+
+function controls() {
+    button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+    let now = new PopupMenu.PopupMenuItem('Update now');
+    now.connect('activate', () => run(['fetch', '--force']));
+    button.menu.addMenuItem(now);
+    every = new PopupMenu.PopupSubMenuMenuItem('');
+    choices = Meter.INTERVALS.map(n => {
+        let item = new PopupMenu.PopupMenuItem(Meter.minutes(n));
+        item.connect('activate', () => {
+            mark(n);
+            run(['interval', `${n}`]);
+        });
+        every.menu.addMenuItem(item);
+        return [n, item];
+    });
+    button.menu.addMenuItem(every);
+    mark(configured());
+}
 
 function paint(area) {
     let cr = area.get_context();
@@ -75,13 +119,20 @@ function enable() {
     box.add_child(label);
     button.add_child(box);
     values = Meter.ROWS.map(row);
-    button.menu.connect('open-state-changed', (menu, open) => { if (open) refresh(); });
+    controls();
+    button.menu.connect('open-state-changed', (menu, open) => {
+        if (open) {
+            mark(configured());
+            run(['fetch']);
+        }
+    });
     Main.panel.addToStatusArea('claudemeter', button);
 
     show(Meter.NONE);
-    refresh();
-    timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-        refresh();
+    run(['fetch']);
+    // fetch asks Anthropic only once the copy is older than the interval.
+    timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+        run(['fetch']);
         return GLib.SOURCE_CONTINUE;
     });
 }
@@ -89,5 +140,5 @@ function enable() {
 function disable() {
     GLib.source_remove(timer);
     button.destroy();
-    button = ring = label = values = meter = null;
+    button = ring = label = values = meter = every = choices = null;
 }

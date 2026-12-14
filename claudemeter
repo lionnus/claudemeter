@@ -1,14 +1,81 @@
 #!/bin/sh
-# Pass the Claude Code status-line JSON through, and keep a copy with the time
-# for the top-bar meter when the JSON has rate limits.
-in=$(cat)
-case $in in
-  *'"seven_day"'*)
-    dir=${XDG_CACHE_HOME:-$HOME/.cache}
-    mkdir -p "$dir" &&
-      tmp=$(mktemp "$dir/claudemeter.XXXXXX") &&
-      printf '{"time":%s,"status":%s}\n' "$(date +%s)" "$in" > "$tmp" &&
-      mv -f "$tmp" "$dir/claudemeter.json"
-    ;;
-esac 2>/dev/null
-printf '%s\n' "$in"
+# claudemeter: keep a copy of your Claude Code rate limits for the meters.
+#
+#   claudemeter               pass the status-line JSON through, keeping a copy
+#   claudemeter fetch         ask Anthropic for the limits if the copy is older
+#                             than the interval; --force asks in any case
+#   claudemeter interval [N]  show or set the interval in minutes (default 30)
+#
+# The copy is ~/.cache/claudemeter.json; the interval is in
+# ~/.config/claudemeter/config. Both meters read the copy and run fetch.
+
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+copy=$cache/claudemeter.json
+config=${XDG_CONFIG_HOME:-$HOME/.config}/claudemeter/config
+PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin
+
+# Write the copy atomically: keep <status JSON> with the time.
+keep() {
+  mkdir -p "$cache" &&
+    tmp=$(mktemp "$cache/claudemeter.XXXXXX") &&
+    printf '{"time":%s,"status":%s}\n' "$(date +%s)" "$1" > "$tmp" &&
+    mv -f "$tmp" "$copy"
+}
+
+interval() {
+  n=$(sed -n 's/^interval=\([0-9][0-9]*\)$/\1/p' "$config" 2>/dev/null | tail -n1)
+  echo "${n:-30}"
+}
+
+# The OAuth token of Claude Code: from the credentials file on Linux, or from
+# the keychain on macOS. Prints nothing if there is none or it has expired.
+token() {
+  if [ -n "${CLAUDEMETER_TOKEN:-}" ]; then echo "$CLAUDEMETER_TOKEN"; return; fi
+  file=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json
+  if [ -r "$file" ]; then
+    creds=$(cat "$file")
+  elif command -v security >/dev/null; then
+    creds=$(security find-generic-password -s 'Claude Code-credentials' -w 2>/dev/null)
+  fi
+  printf '%s' "${creds:-}" | jq -r --argjson now "$(date +%s)" '
+    .claudeAiOauth | select(.accessToken and ((.expiresAt // 0) / 1000 > $now)) | .accessToken' 2>/dev/null
+}
+
+fetch() {
+  if [ "${1:-}" != --force ] && [ -r "$copy" ]; then
+    age=$(( $(date +%s) - $(jq -r '.time // 0' "$copy" 2>/dev/null || echo 0) ))
+    [ "$age" -lt $(( $(interval) * 60 )) ] && return 0
+  fi
+  command -v jq >/dev/null || { echo 'claudemeter: fetch needs jq' >&2; return 1; }
+  tok=$(token)
+  [ -n "$tok" ] || { echo 'claudemeter: no valid Claude Code login; open Claude Code to renew it' >&2; return 1; }
+  usage=$(curl -fsS -m 20 "${CLAUDEMETER_URL:-https://api.anthropic.com/api/oauth/usage}" \
+    -H "Authorization: Bearer $tok" -H 'anthropic-beta: oauth-2025-04-20' \
+    -H 'User-Agent: claudemeter') || return 1
+  # Reply {"seven_day":{"utilization":38.0,"resets_at":"2026-12-15T15:00:00.1+00:00"},...}
+  # becomes the status-line form {"rate_limits":{"seven_day":{"used_percentage":38,"resets_at":<epoch>}}}.
+  status=$(printf '%s' "$usage" | jq -c '
+    def epoch: sub("\\.[0-9]+"; "") | sub("(\\+00:00|Z)$"; "Z") | fromdate;
+    def limit: select(.utilization != null and .resets_at != null)
+      | {used_percentage: .utilization, resets_at: (.resets_at | epoch)};
+    {rate_limits: ({seven_day: ((.seven_day | limit) // null), five_hour: ((.five_hour | limit) // null)}
+      | with_entries(select(.value != null)))}
+    | select(.rate_limits.seven_day)') || return 1
+  [ -n "$status" ] || { echo 'claudemeter: the reply has no weekly limit' >&2; return 1; }
+  keep "$status"
+}
+
+case ${1:-} in
+  fetch) fetch "${2:-}" ;;
+  interval)
+    if [ -z "${2:-}" ]; then interval
+    else
+      case $2 in *[!0-9]* | 0*) echo 'claudemeter: the interval is a whole number of minutes' >&2; exit 2 ;; esac
+      mkdir -p "$(dirname "$config")" && printf 'interval=%s\n' "$2" > "$config"
+    fi ;;
+  '')
+    in=$(cat)
+    case $in in *'"seven_day"'*) keep "$in" ;; esac 2>/dev/null
+    printf '%s\n' "$in" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

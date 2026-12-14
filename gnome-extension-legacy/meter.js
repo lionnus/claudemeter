@@ -8,6 +8,19 @@ var COLORS = { ok: '#57e389', warn: '#ffbe6f', high: '#f66151', none: '#77767b' 
 var ROWS = ['Week', 'Left', 'Pace', 'Projected', 'Resets', '5 hours', 'Updated'];
 var NONE = { used: 0, pace: null, level: 'none', label: '–', values: ['no data', '–', '–', '–', '–', '–', '–'] };
 
+var INTERVALS = [5, 15, 30, 60, 120];  // choices for the update interval, in minutes
+var INTERVAL = 30;
+
+// The update interval in minutes, from the text of ~/.config/claudemeter/config.
+function interval(text) {
+    let m = /^interval=([1-9][0-9]*)$/m.exec(text || '');
+    return m ? Number(m[1]) : INTERVAL;
+}
+
+function minutes(n) {
+    return n % 60 ? `${n} min` : `${n / 60} h`;
+}
+
 function weight(t) {
     let day = new Date(t * 1000).getDay();
     return day === 0 || day === 6 ? WEEKEND : 1;

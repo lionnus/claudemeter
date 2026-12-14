@@ -1,7 +1,8 @@
 # claudemeter
 
-claudemeter puts your weekly Claude Code limit in the GNOME top bar as a ring
-and `38% / 19%`: the share of the week you have used, out of the pace. The pace
+claudemeter puts your weekly Claude Code limit in the menu bar on macOS and in
+the GNOME top bar on Linux, as a ring and `38% / 19%`: the share of the week you
+have used, out of the pace. The pace
 is the share of the week that has passed, where a weekend hour counts 0.3 of a
 weekday hour, and a white dot on the ring marks it. The ring is green while you
 are at or behind the pace, so the week lasts until the reset. It is amber when
@@ -16,6 +17,9 @@ Projected   200%, out Fri 07:00
 Resets      Tue 16:00, in 5 d 22 h
 5 hours     12%
 Updated     just now
+
+Update now
+Update every 30 min  >
 ```
 
 Projected is the share you will have used at the reset if you go on at the rate
@@ -29,13 +33,56 @@ cd claudemeter
 ./install.sh
 ```
 
-The script copies `claudemeter` to `~/.local/bin`, installs the top-bar meter
-and turns it on. GNOME loads a new extension only after you log out and back in
-(on X11, Alt+F2, `r`, Enter also works).
+The script copies `claudemeter` to `~/.local/bin` and installs the meter for
+your desktop:
 
-Claude Code gives the rate limits only to the status-line command, so the meter
-reads them from there: put `~/.local/bin/claudemeter |` in front of the
-`statusLine` command in `~/.claude/settings.json`.
+- macOS: it builds `Claudemeter.app` (needs the Xcode command-line tools, from
+  `xcode-select --install`), puts it in `~/Applications` and starts it now and
+  at each login.
+- GNOME: it installs the top-bar meter and turns it on. GNOME loads a new
+  extension only after you log out and back in (on X11, Alt+F2, `r`, Enter also
+  works).
+
+`claudemeter` needs `curl` and `jq`; macOS has both.
+`./install.sh --uninstall` removes the script, the meter, the copy and the
+setting.
+
+## Update interval
+
+The meter asks Anthropic for the limits every 30 minutes. Pick another interval
+under Update every in the menu, or set it in minutes from a shell:
+
+```sh
+claudemeter interval 15
+```
+
+Update now asks at once. The setting is in `~/.config/claudemeter/config` and
+holds for every meter that reads the same home directory.
+
+## How it works
+
+`claudemeter fetch` reads the login of Claude Code (from
+`~/.claude/.credentials.json` on Linux, from the keychain on macOS), asks
+`api.anthropic.com/api/oauth/usage` for the five-hour and weekly limits, and
+keeps them in `~/.cache/claudemeter.json` with the time. It does nothing while
+the copy is younger than the interval, so the meters run it every minute and
+when you open the menu, and only one request goes out per interval. The meter
+never renews the login: when it has expired, the numbers stay until Claude Code
+renews it, and Updated tells you how old they are. After the weekly reset the
+meter starts the new week at 0%.
+
+The numbers and the text come from `meter.js`; the macOS app runs the same file
+in JavaScriptCore. The top-bar meter needs GNOME 3.32 or later. GNOME 45
+changed the extension format, so there are two copies of it:
+`gnome-extension-legacy` for GNOME 3.32 to 44 and `gnome-extension` for 45 and
+later. `install.sh` picks the right one.
+
+### From the status line
+
+Claude Code also gives the limits to the status-line command, so you can feed
+the copy without a request: put `~/.local/bin/claudemeter |` in front of the
+`statusLine` command in `~/.claude/settings.json`. `claudemeter` passes the
+JSON on unchanged and keeps the copy, which then counts as fresh.
 
 ```json
 "statusLine": {
@@ -44,37 +91,18 @@ reads them from there: put `~/.local/bin/claudemeter |` in front of the
 }
 ```
 
-`claudemeter` passes the JSON on unchanged and keeps a copy in
-`~/.cache/claudemeter.json`. If you have no status line yet, this one prints the
-model and the week:
+If you have no status line yet, this one prints the model and the week:
 
 ```json
 "command": "~/.local/bin/claudemeter | jq -r '\"\\(.model.display_name) | 7d \\(.rate_limits.seven_day.used_percentage // 0 | floor)%\"'"
 ```
 
-`./install.sh --uninstall` removes the script, the meter and the copy.
-
-## How it works
-
-Claude Code sends the status-line command a JSON object with
-`rate_limits.seven_day` and `rate_limits.five_hour`, each with `used_percentage`
-and `resets_at`. When the JSON has no rate limits, `claudemeter` keeps the old
-copy. The meter reads the copy every 30 seconds and each time you open the menu.
-While no session runs the numbers stay as they are, the pace moves on, and
-Updated tells you how old the numbers are; after the weekly reset the meter
-starts the new week at 0%. Sessions on every host that mounts the same home
-directory feed the same copy.
-
-The top-bar meter needs GNOME 3.32 or later. GNOME 45 changed the extension
-format, so there are two copies of it: `gnome-extension-legacy` for GNOME 3.32
-to 44 and `gnome-extension` for 45 and later. `install.sh` picks the right one.
-
 ## Testing
 
 claudemeter is tested on AlmaLinux 8 with GNOME 3.32. `./test.sh` checks the
-numbers and the text of the meter with `gjs` 1.56 or later, and the
-`claudemeter` script. The meter for GNOME 45 and later is untested, so reports
-are welcome.
+`claudemeter` script, and the numbers and the text of the meter with `gjs` 1.56
+or later where there is one. The meter for GNOME 45 and later is untested, so
+reports are welcome. The macOS meter is built and run on macOS 27.
 
 ## License
 

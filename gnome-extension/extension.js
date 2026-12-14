@@ -21,16 +21,20 @@ export default class ClaudemeterExtension extends Extension {
         box.add_child(this._label);
         this._button.add_child(box);
         this._values = Meter.ROWS.map(name => this._row(name));
+        this._controls();
         this._button.menu.connect('open-state-changed', (menu, open) => {
-            if (open)
-                this._refresh();
+            if (open) {
+                this._mark(this._configured());
+                this._run(['fetch']);
+            }
         });
         Main.panel.addToStatusArea('claudemeter', this._button);
 
         this._show(Meter.NONE);
-        this._refresh();
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-            this._refresh();
+        this._run(['fetch']);
+        // fetch asks Anthropic only once the copy is older than the interval.
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._run(['fetch']);
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -38,7 +42,7 @@ export default class ClaudemeterExtension extends Extension {
     disable() {
         GLib.source_remove(this._timer);
         this._button.destroy();
-        this._button = this._ring = this._label = this._values = this._meter = null;
+        this._button = this._ring = this._label = this._values = this._meter = this._every = this._choices = null;
     }
 
     _paint(area) {
@@ -86,6 +90,54 @@ export default class ClaudemeterExtension extends Extension {
                 this._show(Meter.NONE);
             }
         });
+    }
+
+    // Run `claudemeter <args>`, then read the copy again.
+    _run(args) {
+        try {
+            const bin = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'claudemeter']);
+            Gio.Subprocess.new([bin, ...args], Gio.SubprocessFlags.STDERR_SILENCE)
+                .wait_async(null, () => {
+                    if (this._button)
+                        this._refresh();
+                });
+        } catch (e) {
+            this._refresh();
+        }
+    }
+
+    _configured() {
+        try {
+            const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'claudemeter', 'config']);
+            return Meter.interval(new TextDecoder().decode(GLib.file_get_contents(path)[1]));
+        } catch (e) {
+            return Meter.INTERVAL;
+        }
+    }
+
+    _mark(n) {
+        this._every.label.text = `Update every ${Meter.minutes(n)}`;
+        this._choices.forEach(([m, item]) =>
+            item.setOrnament(m === n ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE));
+    }
+
+    _controls() {
+        this._button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const now = new PopupMenu.PopupMenuItem('Update now');
+        now.connect('activate', () => this._run(['fetch', '--force']));
+        this._button.menu.addMenuItem(now);
+        this._every = new PopupMenu.PopupSubMenuMenuItem('');
+        this._choices = Meter.INTERVALS.map(n => {
+            const item = new PopupMenu.PopupMenuItem(Meter.minutes(n));
+            item.connect('activate', () => {
+                this._mark(n);
+                this._run(['interval', `${n}`]);
+            });
+            this._every.menu.addMenuItem(item);
+            return [n, item];
+        });
+        this._button.menu.addMenuItem(this._every);
+        this._mark(this._configured());
     }
 
     _row(name) {
