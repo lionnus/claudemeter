@@ -68,10 +68,13 @@ holds for every meter that reads the same home directory.
 `api.anthropic.com/api/oauth/usage` for the five-hour and weekly limits, and
 keeps them in `~/.cache/claudemeter.json` with the time. It does nothing while
 the copy is younger than the interval, so the meters run it every minute and
-when you open the menu, and only one request goes out per interval. The meter
-never renews the login: when it has expired, the numbers stay until Claude Code
-renews it, and Updated tells you how old they are. After the weekly reset the
-meter starts the new week at 0%.
+when you open the menu, and only one request goes out per interval. The login
+lasts some hours and only Claude Code renews it, so when it has expired,
+`claudemeter fetch` runs `claude auth status`, which renews it and saves the new
+one where Claude Code keeps it. If `claude` is not on the `PATH` or in
+`~/.local/bin`, the numbers stay until Claude Code renews the login, and Updated
+tells you how old they are. After the weekly reset the meter starts the new week
+at 0%.
 
 The numbers and the text come from `meter.js`; the macOS app runs the same file
 in JavaScriptCore. The top-bar meter needs GNOME 3.32 or later. GNOME 45
