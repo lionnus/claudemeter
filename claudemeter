@@ -12,7 +12,7 @@
 cache=${XDG_CACHE_HOME:-$HOME/.cache}
 copy=$cache/claudemeter.json
 config=${XDG_CONFIG_HOME:-$HOME/.config}/claudemeter/config
-PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin
+PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin:$HOME/.local/bin
 
 # Write the copy atomically: keep <status JSON> with the time.
 keep() {
@@ -29,7 +29,7 @@ interval() {
 
 # The OAuth token of Claude Code: from the credentials file on Linux, or from
 # the keychain on macOS. Prints nothing if there is none or it has expired.
-token() {
+stored() {
   if [ -n "${CLAUDEMETER_TOKEN:-}" ]; then echo "$CLAUDEMETER_TOKEN"; return; fi
   file=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json
   if [ -r "$file" ]; then
@@ -39,6 +39,18 @@ token() {
   fi
   printf '%s' "${creds:-}" | jq -r --argjson now "$(date +%s)" '
     .claudeAiOauth | select(.accessToken and ((.expiresAt // 0) / 1000 > $now)) | .accessToken' 2>/dev/null
+}
+
+# The token lasts some hours, and only Claude Code renews it, so it has expired
+# whenever Claude Code has not run for a while. Then let `claude auth status`
+# renew it: Claude Code itself saves the new token, so its login stays valid.
+token() {
+  tok=$(stored)
+  if [ -z "$tok" ] && [ -z "${CLAUDEMETER_TOKEN:-}" ] && command -v claude >/dev/null; then
+    claude auth status >/dev/null 2>&1 </dev/null
+    tok=$(stored)
+  fi
+  echo "$tok"
 }
 
 fetch() {
