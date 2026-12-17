@@ -15,4 +15,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./test.sh
-      - run: macos/build.sh
+      - run: ./release.sh

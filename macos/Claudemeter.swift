@@ -1,6 +1,6 @@
 // The macOS menu-bar meter. The numbers and the text come from meter.js, the
 // same code as the GNOME meter, run in JavaScriptCore; the copy and the fetching
-// come from the claudemeter script in ~/.local/bin.
+// come from the claudemeter script. The app carries its own copy of both files.
 
 import AppKit
 import JavaScriptCore
@@ -8,7 +8,7 @@ import ServiceManagement
 
 let home = FileManager.default.homeDirectoryForCurrentUser.path
 let env = ProcessInfo.processInfo.environment
-let bin = "\(home)/.local/bin/claudemeter"
+let script = Bundle.main.url(forResource: "claudemeter", withExtension: nil)!
 let cacheDir = env["XDG_CACHE_HOME"] ?? "\(home)/.cache"
 let configFile = "\(env["XDG_CONFIG_HOME"] ?? "\(home)/.config")/claudemeter/config"
 let width: CGFloat = 250, inset: CGFloat = 14
@@ -143,7 +143,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Run `claudemeter <args>`, then read the copy again.
     func run(_ args: [String]) {
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: bin)
+        p.executableURL = script
         p.arguments = args
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice

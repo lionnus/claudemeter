@@ -24,7 +24,42 @@ Updated     just now
 Projected is the share you will have used at the reset if you go on at the rate
 of the week so far, and the hour at which you reach the limit.
 
-## Install
+## Install on macOS
+
+Needs macOS 13 or later, on Apple silicon or Intel, and Claude Code logged in. On
+macOS 13 and 14, also install `jq`, for example with `brew install jq`.
+
+1. Download `claudemeter-macos.zip` from the
+   [latest release](https://github.com/lionnus/claudemeter/releases/latest), unzip
+   it and move Claudemeter to your Applications folder.
+2. Open it. The app is not notarized by Apple, so macOS blocks it the first time.
+   Go to System Settings > Privacy & Security and click Open Anyway.
+3. Click the ring and choose Open at Login.
+
+To update, quit the app and replace it with the new one. To uninstall, turn off
+Open at Login, quit the app and delete it.
+
+## Install on Linux
+
+Needs GNOME 3.32 or later, `curl`, `jq` and Claude Code logged in. Download
+`claudemeter-linux.tar.gz` from the
+[latest release](https://github.com/lionnus/claudemeter/releases/latest), then:
+
+```sh
+tar xzf claudemeter-linux.tar.gz
+cd claudemeter-linux
+./install.sh
+```
+
+The script copies `claudemeter` to `~/.local/bin`, installs the top-bar meter and
+turns it on. GNOME loads a new extension only after you log out and back in (on
+X11, Alt+F2, `r`, Enter also works). From then on it opens at each login; turn it
+off in the Extensions app.
+
+To update, run `./install.sh` from the new download. `./install.sh --uninstall`
+removes the script, the meter, the copy of the limits and the setting.
+
+## Install from source
 
 ```sh
 git clone https://github.com/lionnus/claudemeter
@@ -32,23 +67,16 @@ cd claudemeter
 ./install.sh
 ```
 
-The script copies `claudemeter` to `~/.local/bin` and installs the meter for
-your desktop. `claudemeter` needs `curl` and `jq`; macOS has both.
-
-| | macOS 13 or later | Linux with GNOME 3.32 or later |
-|---|---|---|
-| Also needs | the Xcode command-line tools: `xcode-select --install` | |
-| Installs | `~/Applications/Claudemeter.app` | a GNOME extension |
-| Starts | at once | after you log out and back in (on X11, Alt+F2, `r`, Enter also works) |
-| At login | opens by itself; turn this off with Open at Login in its menu | opens by itself; turn this off in the Extensions app |
-
-To update, run `git pull` and `./install.sh` again. `./install.sh --uninstall`
-removes the script, the meter, the copy of the limits and the setting.
+On Linux this does the same as above. On macOS it needs the Xcode command-line
+tools (`xcode-select --install`). It builds the app, puts it in `~/Applications`
+with Open at Login on, and also installs the `claudemeter` command. Use either
+this or the download, not both, or you get two meters.
 
 ## Update interval
 
 The meter asks Anthropic for the limits every 30 minutes. Pick another interval
-under Update every in the menu, or set it in minutes from a shell:
+under Update every in the menu, or, with the `claudemeter` command installed, set it
+in minutes from a shell:
 
 ```sh
 claudemeter interval 15
@@ -84,7 +112,8 @@ later. `install.sh` picks the right one.
 ### From the status line
 
 Claude Code also gives the limits to the status-line command, so you can feed
-the copy without a request: put `~/.local/bin/claudemeter |` in front of the
+the copy without a request. This needs the `claudemeter` command, which the macOS
+download does not install. Put `~/.local/bin/claudemeter |` in front of the
 `statusLine` command in `~/.claude/settings.json`. `claudemeter` passes the
 JSON on unchanged and keeps the copy, which then counts as fresh.
 
@@ -101,11 +130,20 @@ If you have no status line yet, this one prints the model and the week:
 "command": "~/.local/bin/claudemeter | jq -r '\"\\(.model.display_name) | 7d \\(.rate_limits.seven_day.used_percentage // 0 | floor)%\"'"
 ```
 
+## Limitations
+
+- The meter asks an Anthropic address that Claude Code uses and that has no public
+  documentation. If Anthropic changes it, the numbers stop updating until
+  claudemeter is updated. The status line keeps working.
+- It needs a Claude Code login with a weekly limit. An API key has none.
+- On Linux the meter is for GNOME only. The `claudemeter` command works anywhere.
+
 ## Testing
 
 `./test.sh` checks the `claudemeter` script, and the numbers and the text of the
 meter with `gjs` 1.56 or later where there is one. GitHub runs it on Linux and
-macOS on every push, and builds the macOS app.
+macOS on every push, and builds the macOS app. `./release.sh` builds both downloads
+into `dist/` on a Mac. Pushing a tag such as `v1.0.0` publishes them as a release.
 
 The meters themselves are used on AlmaLinux 8 with GNOME 3.32 and on macOS 27.
 The one for GNOME 45 and later is untested, so reports are welcome.
