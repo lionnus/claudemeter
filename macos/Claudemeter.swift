@@ -4,6 +4,7 @@
 
 import AppKit
 import JavaScriptCore
+import ServiceManagement
 
 let home = FileManager.default.homeDirectoryForCurrentUser.path
 let env = ProcessInfo.processInfo.environment
@@ -29,11 +30,22 @@ func text(_ s: String, _ c: NSColor, right: Bool = false) -> NSTextField {
     return f
 }
 
+// https://developer.apple.com/documentation/servicemanagement/smappservice
+var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+
+func setLogin(_ on: Bool) -> Bool {
+    if on != opensAtLogin {
+        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch { return false }
+    }
+    return on == opensAtLogin
+}
+
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let js = JSContext()!
     var values: [NSTextField] = []
     var choices: [(Int, NSMenuItem)] = []
+    let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
     let every = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     var used = 0.0, pace: Double? = nil, level = "none"
     var timer: Timer?
@@ -70,6 +82,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         every.submenu = sub
         menu.addItem(every)
         menu.addItem(.separator())
+        login.target = self
+        menu.addItem(login)
         menu.addItem(withTitle: "Quit claudemeter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         item.button?.imagePosition = .imageLeft
@@ -83,6 +97,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        login.state = opensAtLogin ? .on : .off
         mark(configured())
         refresh()
         run(["fetch"])
@@ -98,6 +113,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: config)
+    }
+
+    @objc func toggleLogin() {
+        if !setLogin(!opensAtLogin) { SMAppService.openSystemSettingsLoginItems() }
     }
 
     @objc func updateNow() { run(["fetch", "--force"]) }
@@ -186,6 +205,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         button.attributedTitle = title
     }
+}
+
+// install.sh runs `Claudemeter login [on|off]`, as only the app can change its own login item.
+let args = CommandLine.arguments.dropFirst()
+if args.first == "login" {
+    let done = args.count < 2 || setLogin(args.last == "on")
+    print(opensAtLogin ? "on" : "off")
+    exit(done ? 0 : 1)
 }
 
 let app = NSApplication.shared

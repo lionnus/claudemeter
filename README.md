@@ -2,12 +2,14 @@
 
 claudemeter puts your weekly Claude Code limit in the menu bar on macOS and in
 the GNOME top bar on Linux, as a ring and `38% / 19%`: the share of the week you
-have used, out of the pace. The pace
-is the share of the week that has passed, where a weekend hour counts 0.3 of a
-weekday hour, and a white dot on the ring marks it. The ring is green while you
-are at or behind the pace, so the week lasts until the reset. It is amber when
-you are ahead of the pace, and red at 15 points ahead or at 90% of the weekly or
-the five-hour limit. Click the ring for the numbers:
+have used, and the pace. The pace is the share of the week that has passed, where
+a weekend hour counts 0.3 of a weekday hour. A white dot on the ring marks it.
+
+- **Green**: you are at or behind the pace, so the week lasts until the reset.
+- **Amber**: you are ahead of the pace.
+- **Red**: you are 15 points ahead, or at 90% of the weekly or five-hour limit.
+
+Click the ring for the numbers:
 
 ```
 Week        38% used
@@ -17,10 +19,6 @@ Projected   200%, out Fri 07:00
 Resets      Tue 16:00, in 5 d 22 h
 5 hours     12%
 Updated     just now
-
-Open Claude
-Update now
-Update every 30 min  >
 ```
 
 Projected is the share you will have used at the reset if you go on at the rate
@@ -35,18 +33,17 @@ cd claudemeter
 ```
 
 The script copies `claudemeter` to `~/.local/bin` and installs the meter for
-your desktop:
+your desktop. `claudemeter` needs `curl` and `jq`; macOS has both.
 
-- macOS: it builds `Claudemeter.app` (needs the Xcode command-line tools, from
-  `xcode-select --install`), puts it in `~/Applications` and starts it now and
-  at each login.
-- GNOME: it installs the top-bar meter and turns it on. GNOME loads a new
-  extension only after you log out and back in (on X11, Alt+F2, `r`, Enter also
-  works).
+| | macOS 13 or later | Linux with GNOME 3.32 or later |
+|---|---|---|
+| Also needs | the Xcode command-line tools: `xcode-select --install` | |
+| Installs | `~/Applications/Claudemeter.app` | a GNOME extension |
+| Starts | at once | after you log out and back in (on X11, Alt+F2, `r`, Enter also works) |
+| At login | opens by itself; turn this off with Open at Login in its menu | opens by itself; turn this off in the Extensions app |
 
-`claudemeter` needs `curl` and `jq`; macOS has both.
-`./install.sh --uninstall` removes the script, the meter, the copy and the
-setting.
+To update, run `git pull` and `./install.sh` again. `./install.sh --uninstall`
+removes the script, the meter, the copy of the limits and the setting.
 
 ## Update interval
 
@@ -57,9 +54,11 @@ under Update every in the menu, or set it in minutes from a shell:
 claudemeter interval 15
 ```
 
-Update now asks at once. On macOS, Open Claude brings the Claude app to the front
-(or opens claude.ai if the app is not installed). The setting is in `~/.config/claudemeter/config` and
+Update now asks at once. The setting is in `~/.config/claudemeter/config` and
 holds for every meter that reads the same home directory.
+
+On macOS, the menu also has Open Claude, which brings the Claude app to the front
+or opens claude.ai if the app is not installed.
 
 ## How it works
 
@@ -104,10 +103,12 @@ If you have no status line yet, this one prints the model and the week:
 
 ## Testing
 
-claudemeter is tested on AlmaLinux 8 with GNOME 3.32. `./test.sh` checks the
-`claudemeter` script, and the numbers and the text of the meter with `gjs` 1.56
-or later where there is one. The meter for GNOME 45 and later is untested, so
-reports are welcome. The macOS meter is built and run on macOS 27.
+`./test.sh` checks the `claudemeter` script, and the numbers and the text of the
+meter with `gjs` 1.56 or later where there is one. GitHub runs it on Linux and
+macOS on every push, and builds the macOS app.
+
+The meters themselves are used on AlmaLinux 8 with GNOME 3.32 and on macOS 27.
+The one for GNOME 45 and later is untested, so reports are welcome.
 
 ## License
 
